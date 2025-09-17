@@ -1,0 +1,195 @@
+import java.io.*;
+import java.util.*;
+import java.nio.file.*;
+
+abstract class HospitalStaff {
+    private String firstName;
+    private String lastName;
+    private int age;
+    private double salary;
+
+    public HospitalStaff(String firstName, String lastName, int age, double salary) {
+        setFirstName(firstName);
+        setLastName(lastName);
+        setAge(age);
+        setSalary(salary);
+    }
+
+    public String getFirstName() { return firstName; }
+    public void setFirstName(String firstName) { this.firstName = firstName; }
+
+    public String getLastName() { return lastName; }
+    public void setLastName(String lastName) { this.lastName = lastName; }
+
+    public int getAge() { return age; }
+    public void setAge(int age) {
+        if (age <= 0) throw new IllegalArgumentException("Age must be a positive number");
+        this.age = age;
+    }
+
+    public double getSalary() { return salary; }
+    public void setSalary(double salary) {
+        if (salary <= 0) throw new IllegalArgumentException("Salary must be a positive number");
+        this.salary = salary;
+    }
+
+    public abstract void info();
+}
+
+class Doctor extends HospitalStaff {
+    private String specialization;
+    private int patientsTreated;
+
+    public Doctor(String firstName, String lastName, int age, double salary, String specialization, int patientsTreated) {
+        super(firstName, lastName, age, salary);
+        this.specialization = specialization;
+        this.patientsTreated = patientsTreated;
+    }
+
+    public int getPatientsTreated() { return patientsTreated; }
+
+    @Override
+    public void info() {
+        System.out.printf("Doctor: %s %s - %s%n", getFirstName(), getLastName(), specialization);
+        System.out.printf("Salary: %.2f лева%n", getSalary());
+        System.out.println("Age: " + getAge());
+        System.out.println("Patients treated: " + patientsTreated);
+    }
+}
+
+class Nurse extends HospitalStaff {
+    private String department;
+    private int shiftsWorked;
+
+    public Nurse(String firstName, String lastName, int age, double salary, String department, int shiftsWorked) {
+        super(firstName, lastName, age, salary);
+        this.department = department;
+        this.shiftsWorked = shiftsWorked;
+    }
+
+    public int getShiftsWorked() { return shiftsWorked; }
+
+    @Override
+    public void info() {
+        System.out.printf("Nurse: %s %s - %s%n", getFirstName(), getLastName(), department);
+        System.out.printf("Salary: %.2f лева%n", getSalary());
+        System.out.println("Age: " + getAge());
+        System.out.println("Shifts worked: " + shiftsWorked);
+    }
+}
+
+class Janitor extends HospitalStaff {
+    private int areaCovered;
+
+    public Janitor(String firstName, String lastName, int age, double salary, int areaCovered) {
+        super(firstName, lastName, age, salary);
+        this.areaCovered = areaCovered;
+    }
+
+    public int getAreaCovered() { return areaCovered; }
+
+    @Override
+    public void info() {
+        System.out.printf("Janitor: %s %s%n", getFirstName(), getLastName());
+        System.out.printf("Salary: %.2f лева%n", getSalary());
+        System.out.println("Age: " + getAge());
+        System.out.println("Area covered: " + areaCovered + " square meters");
+    }
+}
+
+public class ZAD28 {
+    public static void main(String[] args) {
+        List<HospitalStaff> staffList = new ArrayList<>();
+
+        // Четене от input.txt
+        try {
+            List<String> lines = Files.readAllLines(Paths.get("input.txt"));
+            for (String line : lines) {
+                String[] parts = line.split(",");
+                String type = parts[0].trim();
+
+                switch (type) {
+                    case "Doctor":
+                        staffList.add(new Doctor(
+                                parts[1], parts[2],
+                                Integer.parseInt(parts[3]),
+                                Double.parseDouble(parts[4]),
+                                parts[5],
+                                Integer.parseInt(parts[6])
+                        ));
+                        break;
+                    case "Nurse":
+                        staffList.add(new Nurse(
+                                parts[1], parts[2],
+                                Integer.parseInt(parts[3]),
+                                Double.parseDouble(parts[4]),
+                                parts[5],
+                                Integer.parseInt(parts[6])
+                        ));
+                        break;
+                    case "Janitor":
+                        staffList.add(new Janitor(
+                                parts[1], parts[2],
+                                Integer.parseInt(parts[3]),
+                                Double.parseDouble(parts[4]),
+                                Integer.parseInt(parts[5])
+                        ));
+                        break;
+                }
+            }
+        } catch (IOException e) {
+            System.out.println("Error reading file: " + e.getMessage());
+            return;
+        }
+
+        // 1. Служители подредени по възраст
+        System.out.println("Employees sorted by age");
+        staffList.stream()
+                .sorted(Comparator.comparingInt(HospitalStaff::getAge))
+                .forEach(HospitalStaff::info);
+        System.out.println();
+
+        // 2. Служител с най-голяма заплата
+        System.out.println("Employee with the highest salary");
+        staffList.stream()
+                .max(Comparator.comparingDouble(HospitalStaff::getSalary))
+                .ifPresent(HospitalStaff::info);
+        System.out.println();
+
+        // 3. Лекар с най-много пациенти
+        System.out.println("Doctor with most patients treated");
+        staffList.stream()
+                .filter(s -> s instanceof Doctor)
+                .map(s -> (Doctor) s)
+                .max(Comparator.comparingInt(Doctor::getPatientsTreated))
+                .ifPresent(Doctor::info);
+        System.out.println();
+
+        // 4. Най-усърден служител (Nurse по смени или Janitor по площ)
+        System.out.println("Most hardworking employee – nurse or janitor");
+
+        Optional<Nurse> topNurse = staffList.stream()
+                .filter(s -> s instanceof Nurse)
+                .map(s -> (Nurse) s)
+                .max(Comparator.comparingInt(Nurse::getShiftsWorked));
+
+        Optional<Janitor> topJanitor = staffList.stream()
+                .filter(s -> s instanceof Janitor)
+                .map(s -> (Janitor) s)
+                .max(Comparator.comparingInt(Janitor::getAreaCovered));
+
+        // сравнение между най-добрата медицинска сестра и най-добрия хигиенист
+        if (topNurse.isPresent() && topJanitor.isPresent()) {
+            if (topNurse.get().getShiftsWorked() >= topJanitor.get().getAreaCovered()) {
+                topNurse.get().info();
+            } else {
+                topJanitor.get().info();
+            }
+        } else if (topNurse.isPresent()) {
+            topNurse.get().info();
+        } else if (topJanitor.isPresent()) {
+            topJanitor.get().info();
+        }
+        System.out.println();
+    }
+}
